@@ -12,6 +12,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    env:
+      PAGES_BUNDLE: guanlan-${{ github.run_id }}-${{ github.run_attempt }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -26,6 +28,12 @@ jobs:
         run: python3 -B publish.py
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ env.PAGES_BUNDLE }}
           path: _site
+      # Give the uploaded archive time to appear in the deployment service.
+      - name: Allow the Pages archive to become available
+        run: sleep 20
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_BUNDLE }}
