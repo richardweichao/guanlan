@@ -50,6 +50,7 @@ def compile_issues(paths, samples):
 
 
 MANIFEST={
+  "tools11.zip": [8161797, "488f5c0cfb64bc1c59477c0d1001cb5f84baf856fc66136c1559fdc063b9e7ce"],
   "catalog-01.zip": [
     19328231,
     "fb43e4037185a5215bd2c84058055c27492edd86deae89090185e46fd9d45048"
@@ -133,9 +134,16 @@ def main():
     require(not any(OUTPUT.iterdir()),'Use an empty output folder')
     study=OUTPUT/'study'
     unpack('reader.zip',study,('index.html','shelf-audit.html','press','editions','reader','fulltext','CREDITS.txt'))
+    updated=['atlas-main.css', 'atlas-main.js', 'atlas.html', 'index.html', 'net/query.js', 'press/folio-lung.js', 'room.css', 'room.js', 'static-api.js']
     for name in sorted(MANIFEST):
         prefix=name.split('-')[0]
         if prefix=='reader.zip':continue
+        if name=='tools11.zip':
+            with ZipFile(ROOT/name) as package:
+                titles=[p for p in package.namelist() if re.fullmatch(r'press/ql/(catalog|t-[a-f0-9]{24})\.bin',p)]
+                require(len(titles)==66 and set(package.namelist())==set(titles+updated), 'Research tools package')
+            unpack(name,OUTPUT,{Path(f).parts[0] for f in updated},set(updated))
+            continue
         allowed={'catalog':('map',),'network':('net',),'interface':('index.html','art','geometry','room.css','room.js','static-api.js','net','atlas-main.js','atlas-main.css','atlas.html','press','study','map','CREDITS.txt','legacy.js','LICENSES.txt')}[prefix]
         unpack(name,OUTPUT,allowed,{'study/index.html','study/press/morning.js','study/press/account-reading.js','study/press/personal-pdfs.js','study/press/reading-desk.js'})
     cat=next((study/'press').glob('catalogue-*.js')).read_text(encoding='utf-8')
@@ -149,6 +157,9 @@ def main():
     study_index.write_text(study_index.read_text().replace('<script src="../static-api.js">','<script src="../legacy.js"></script><script src="../static-api.js">'))
     for asset in ('index.html','room.js','room.css','legacy.js','static-api.js','atlas.html','atlas-main.js','geometry/lungs.bin','map/catalog.js','net/query.js','net/uids.bin','study/press/morning.js','study/v1.js'):
         require((OUTPUT/asset).stat().st_size>0, asset)
+    require('V1.1' in room.read_text() and room.read_text().count('./legacy.js')==1,'Reader release')
+    require(len(list((OUTPUT/'press/ql').glob('*.bin')))==66,'Incomplete search index')
+    require(not (OUTPUT/'press/map-set.bin').exists(),'Unexpected project data')
     require(len(list((study/'fulltext').glob('*.pdf')))==4,'Unexpected full text')
     require(len(list((OUTPUT/'map').glob('library-*.js')))==101,'Incomplete catalogue')
     (OUTPUT/'robots.txt').write_text('User-agent: *\nDisallow: /\n')
